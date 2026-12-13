@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OAW — Open Airspace Watch | Live Global Airplane & Helicopter Radar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Top Navigation & Search HUD -->
+  <header class="hud-top">
+    <div class="brand-card glass">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="32" height="32">
+          <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(56,189,248,0.35)" stroke-width="1.5" />
+          <circle cx="18" cy="18" r="9.5" fill="none" stroke="rgba(56,189,248,0.25)" stroke-width="1" stroke-dasharray="3 2" />
+          <path d="M18 18 L29 9" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" />
+          <circle cx="18" cy="18" r="2.6" fill="#38bdf8" />
+          <path d="M18 6 L19.6 12 L25 13.5 L19.6 15 L18 20 L16.4 15 L11 13.5 L16.4 12 Z" fill="#f8fafc" opacity="0.9" transform="translate(0, -1) scale(0.55) translate(15, 13)" />
+        </svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-title-row">
+          <span class="brand-name">OAW</span>
+          <span class="live-badge" id="liveBadge">
+            <span class="live-dot"></span>
+            <span id="liveText">LIVE</span>
+          </span>
+        </div>
+        <div class="brand-sub">Open Airspace Watch</div>
+      </div>
+
+      <div class="stats-divider"></div>
+
+      <div class="stats-grid">
+        <div class="stat-item" title="Total tracked aircraft worldwide">
+          <span class="stat-val" id="statTotal">—</span>
+          <span class="stat-lbl">Tracked</span>
+        </div>
+        <div class="stat-item" title="Airplanes">
+          <span class="stat-val sky" id="statPlanes">—</span>
+          <span class="stat-lbl">Airplanes</span>
+        </div>
+        <div class="stat-item" title="Helicopters / Rotorcraft">
+          <span class="stat-val amber" id="statHelis">—</span>
+          <span class="stat-lbl">Helicopters</span>
+        </div>
+        <div class="stat-item" title="Aircraft visible in current map viewport">
+          <span class="stat-val emerald" id="statVisible">—</span>
+          <span class="stat-lbl">In View</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="search-wrap glass">
+      <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input
+        id="searchInput"
+        type="text"
+        placeholder="Search callsign, ICAO24, reg, type, country..."
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button id="searchClear" class="icon-btn hidden" title="Clear search">&times;</button>
+      <div id="searchResults" class="search-results glass hidden"></div>
+    </div>
+  </header>
+
+  <!-- Right Controls Panel -->
+  <aside class="hud-controls">
+    <div class="control-group glass">
+      <div class="group-title">Aircraft Filter</div>
+      <div class="pill-row" id="kindFilters">
+        <button class="pill active" data-kind="all">All</button>
+        <button class="pill" data-kind="plane">Airplanes</button>
+        <button class="pill pill-amber" data-kind="heli">Helicopters</button>
+        <button class="pill pill-red" data-kind="mil">Military</button>
+      </div>
+    </div>
+
+    <div class="control-group glass">
+      <div class="group-title">Routes &amp; Display</div>
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <span>Live Trails (All)</span>
+          <input type="checkbox" id="toggleTrails" checked />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <span>Real-Time Motion</span>
+          <input type="checkbox" id="toggleSmooth" checked />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <span>Callsign Labels</span>
+          <input type="checkbox" id="toggleLabels" checked />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <span>Metric Units (m / km/h)</span>
+          <input type="checkbox" id="toggleMetric" />
+          <span class="switch"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="control-group glass">
+      <div class="group-title">Map Layer</div>
+      <div class="pill-row" id="layerSwitcher">
+        <button class="pill active" data-layer="dark">Dark Radar</button>
+        <button class="pill" data-layer="voyager">Light</button>
+        <button class="pill" data-layer="satellite">Satellite</button>
+      </div>
+    </div>
+
+    <div class="control-group glass">
+      <div class="group-title">Quick Regions</div>
+      <div class="region-grid">
+        <button class="region-btn" data-lat="24" data-lon="12" data-zoom="3">World</button>
+        <button class="region-btn" data-lat="48.8" data-lon="9.5" data-zoom="5">Europe</button>
+        <button class="region-btn" data-lat="38.5" data-lon="-96" data-zoom="4">N. America</button>
+        <button class="region-btn" data-lat="34.05" data-lon="-118.25" data-zoom="9">LA Helis</button>
+        <button class="region-btn" data-lat="51.5" data-lon="-0.12" data-zoom="9">London</button>
+        <button class="region-btn" data-lat="35.6" data-lon="139.7" data-zoom="6">East Asia</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Selected Flight & Route Details Drawer -->
+  <section id="flightDrawer" class="flight-drawer glass hidden" aria-live="polite">
+    <div class="drawer-header">
+      <div class="drawer-title-wrap">
+        <div class="drawer-badges">
+          <span id="dKindBadge" class="badge badge-plane">AIRPLANE</span>
+          <span id="dMilBadge" class="badge badge-mil hidden">MILITARY</span>
+          <span id="dTypeBadge" class="badge badge-muted hidden">—</span>
+        </div>
+        <h2 id="dCallsign">—</h2>
+        <div class="drawer-sub" id="dSubtitle">Loading flight info...</div>
+      </div>
+      <div class="drawer-actions">
+        <button id="btnFollow" class="action-btn" title="Lock camera to follow aircraft">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
+          </svg>
+          Follow
+        </button>
+        <button id="btnCloseDrawer" class="icon-btn" title="Close details">&times;</button>
+      </div>
+    </div>
+
+    <!-- Route Card -->
+    <div class="route-card" id="routeCard">
+      <div class="route-endpoints">
+        <div class="airport-box">
+          <div class="airport-code" id="dOrigCode">—</div>
+          <div class="airport-city" id="dOrigCity">Origin</div>
+        </div>
+        <div class="route-progress-wrap">
+          <div class="route-airline" id="dAirline">Checking route...</div>
+          <div class="route-track-line">
+            <div class="route-track-fill" id="dRouteFill" style="width: 0%"></div>
+            <div class="route-plane-dot" id="dRouteDot" style="left: 0%"></div>
+          </div>
+          <div class="route-dist-row">
+            <span id="dDistFlown">—</span>
+            <span id="dDistRemain">—</span>
+          </div>
+        </div>
+        <div class="airport-box right">
+          <div class="airport-code" id="dDestCode">—</div>
+          <div class="airport-city" id="dDestCity">Destination</div>
+        </div>
+      </div>
+      <div class="route-airport-names" id="dAirportNames"></div>
+    </div>
+
+    <!-- Live Telemetry Grid -->
+    <div class="telemetry-grid">
+      <div class="tele-cell">
+        <span class="tele-lbl">Altitude</span>
+        <span class="tele-val" id="dAlt">—</span>
+      </div>
+      <div class="tele-cell">
+        <span class="tele-lbl">Ground Speed</span>
+        <span class="tele-val" id="dSpeed">—</span>
+      </div>
+      <div class="tele-cell">
+        <span class="tele-lbl">Vertical Rate</span>
+        <span class="tele-val" id="dVr">—</span>
+      </div>
+      <div class="tele-cell">
+        <span class="tele-lbl">Heading / Track</span>
+        <span class="tele-val" id="dHeading">—</span>
+      </div>
+      <div class="tele-cell">
+        <span class="tele-lbl">Registration</span>
+        <span class="tele-val" id="dReg">—</span>
+      </div>
+      <div class="tele-cell">
+        <span class="tele-lbl">ICAO24 Hex</span>
+        <span class="tele-val mono" id="dIcao">—</span>
+      </div>
+      <div class="tele-cell">
+        <span class="tele-lbl">Squawk</span>
+        <span class="tele-val mono" id="dSquawk">—</span>
+      </div>
+      <div class="tele-cell">
+        <span class="tele-lbl">Country</span>
+        <span class="tele-val" id="dCountry">—</span>
+      </div>
+      <div class="tele-cell wide">
+        <span class="tele-lbl">Live Coordinates</span>
+        <span class="tele-val mono" id="dCoords">—</span>
+      </div>
+      <div class="tele-cell wide" id="dExtraRow" style="display:none;">
+        <span class="tele-lbl">Aircraft &amp; Operator</span>
+        <span class="tele-val" id="dOperator">—</span>
+      </div>
+    </div>
+
+    <div class="trail-legend-note">
+      <span class="dot-flown"></span> Actual Flown Track (<span id="dTrackCount">0</span> pts)
+      <span class="dot-planned"></span> Projected Route Arc
+    </div>
+  </section>
+
+  <!-- Hover Tooltip -->
+  <div id="hoverTooltip" class="hover-tooltip glass hidden"></div>
+
+  <!-- Bottom Altitude Legend & Feed Status -->
+  <footer class="hud-bottom">
+    <div class="legend-card glass">
+      <span class="legend-title">Altitude</span>
+      <div class="legend-bar"></div>
+      <div class="legend-labels">
+        <span>GND</span>
+        <span>5k ft</span>
+        <span>15k ft</span>
+        <span>30k ft</span>
+        <span>40k+ ft</span>
+      </div>
+      <div class="legend-sep"></div>
+      <span class="legend-chip"><span class="chip-dot heli"></span> Helicopter</span>
+      <span class="legend-chip"><span class="chip-dot mil"></span> Military</span>
+    </div>
+
+    <div class="feed-status glass" id="feedStatus">
+      Connecting to global ADS-B feeds...
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>
